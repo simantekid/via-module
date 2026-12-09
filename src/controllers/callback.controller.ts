@@ -62,6 +62,12 @@ export const handleTransactionCallback: RequestHandler = (req, res) => {
 };
 
 export const handleProductCallback: RequestHandler = (req, res) => {
+  console.log(
+    '[product callback] from', req.ip,
+    'headers:', JSON.stringify({ 'x-client-key': req.header('X-Client-Key'), 'x-timestamp': req.header('X-Timestamp'), 'x-signature': req.header('X-Signature') }),
+    'raw body:', req.rawBody?.toString('utf8') ?? JSON.stringify(req.body),
+  );
+
   const check = verifyProductCallbackSignature({
     rawBody: req.rawBody,
     timestamp: req.header('X-Timestamp'),
