@@ -1,0 +1,79 @@
+import { AxiosRequestConfig } from 'axios';
+import { viaClient } from '../lib/httpClient';
+import {
+  ViaCategory,
+  ViaHistoryParams,
+  ViaInquiryRequest,
+  ViaInquiryResult,
+  ViaOperator,
+  ViaPaged,
+  ViaProduct,
+  ViaResponse,
+  ViaTransaction,
+  ViaTransactionRequest,
+  ViaWallet,
+} from '../types/via';
+
+export class ViaUnexpectedResponseError extends Error {
+  constructor(
+    public readonly httpStatus: number,
+    public readonly body: unknown,
+    public readonly path: string,
+  ) {
+    super(`VIA ${path} unexpected response (HTTP ${httpStatus})`);
+  }
+}
+
+async function call<T>(cfg: AxiosRequestConfig & { url: string }): Promise<ViaResponse<T>> {
+  const res = await viaClient.request<ViaResponse<T>>(cfg);
+  const body = res.data;
+  if (!body || typeof body !== 'object' || typeof body.code !== 'number') {
+    throw new ViaUnexpectedResponseError(res.status, body, cfg.url);
+  }
+  if (body.code !== 200) {
+    console.warn('[VIA]', cfg.method?.toUpperCase() ?? 'GET', cfg.url, `HTTP ${res.status}`, '->', JSON.stringify(body));
+  }
+  return body;
+}
+
+export function getBalance() {
+  return call<ViaWallet>({ method: 'GET', url: '/api/v2/wallets' });
+}
+
+export function getCategories() {
+  return call<ViaCategory[]>({ method: 'GET', url: '/api/v2/categories' });
+}
+
+export function getOperators(params: { page?: number; limit?: number }) {
+  return call<ViaPaged<ViaOperator>>({ method: 'GET', url: '/api/v2/operators', params });
+}
+
+export function getProducts(params: {
+  operator?: string;
+  category?: string;
+  sort_by?: string;
+  page?: number;
+  limit?: number;
+}) {
+  return call<ViaPaged<ViaProduct>>({ method: 'GET', url: '/api/v2/products', params });
+}
+
+export function requestTransaction(payload: ViaTransactionRequest) {
+  return call<ViaTransaction>({ method: 'POST', url: '/api/v2/transaction/request', data: payload });
+}
+
+export function inquiry(payload: ViaInquiryRequest) {
+  return call<ViaInquiryResult>({ method: 'POST', url: '/api/v2/transaction/inquiry', data: payload });
+}
+
+export function getTransactionStatus(referenceId: string, dev?: number) {
+  return call<ViaTransaction>({
+    method: 'GET',
+    url: '/api/v2/transaction/status',
+    params: { reference_id: referenceId, dev },
+  });
+}
+
+export function getTransactionHistory(params: ViaHistoryParams) {
+  return call<ViaPaged<ViaTransaction>>({ method: 'GET', url: '/api/v2/transaction/history', params });
+}
