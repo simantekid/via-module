@@ -1,15 +1,16 @@
 import { RequestHandler } from 'express';
 import axios from 'axios';
 import { config } from '../config/env';
-import { findOrderByIdtrx, toIrsResponse } from '../services/orderStore.service';
+import { findOrderByIdtrx, toBillpaymentResponse } from '../services/orderStore.service';
 import { refreshOrder } from '../services/orderFlow.service';
-import { invalidateCatalog } from '../services/productCatalog.service';
+import * as viaService from '../services/via.service';
+import { findProduct, invalidateCatalog } from '../services/productCatalog.service';
 import { verifyProductCallbackSignature } from '../lib/signature';
-import { IrsOrderResponse, OrderRecord, ViaProductStatusCallback, ViaTransactionCallback } from '../types/via';
+import { BillpaymentResponse, OrderRecord, ViaProductStatusCallback, ViaTransactionCallback } from '../types/via';
 
 const ACK = { code: 200, message: 'success' };
 
-async function forwardToIrs(payload: IrsOrderResponse) {
+async function forwardToIrs(payload: BillpaymentResponse) {
   if (!config.irsCallbackUrl) return;
   console.log('[forward to IRS] kirim ke', config.irsCallbackUrl, JSON.stringify(payload));
   try {
@@ -33,7 +34,8 @@ async function verifyAndForward(order: OrderRecord, payload: ViaTransactionCallb
   console.log(`[trx callback] ${order.idtrx} callback=${payload.status} terverifikasi=${verified.status}`);
   if (verified.status === 'pending') return;
 
-  await forwardToIrs(toIrsResponse(verified));
+  const [product, balance] = await Promise.all([findProduct(Number(verified.kode)), viaService.getBalanceAmount()]);
+  await forwardToIrs(toBillpaymentResponse(verified, product?.product_name, balance));
 }
 
 export const handleTransactionCallback: RequestHandler = (req, res) => {

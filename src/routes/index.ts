@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import orderRoutes from './order.routes';
-import inquiryRoutes from './inquiry.routes';
+import billpaymentRoutes from './billpayment.routes';
 import balanceRoutes from './balance.routes';
 import catalogRoutes from './catalog.routes';
 import callbackRoutes from './callback.routes';
@@ -11,8 +10,7 @@ router.get('/', (_req, res) => {
   res.json({ code: 'OK', message: 'VIA module API is running' });
 });
 
-router.use(orderRoutes);
-router.use(inquiryRoutes);
+router.use(billpaymentRoutes);
 router.use(balanceRoutes);
 router.use(catalogRoutes);
 router.use(callbackRoutes);

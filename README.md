@@ -10,30 +10,35 @@ npm run dev            # port 3004
 
 ## Endpoint untuk IRS
 
-| Method | Path | Param | Keterangan |
-|---|---|---|---|
-| GET/POST | `/api/order` | `idtrx`, `kode`, `tujuan`, `amount` (opsional) | `kode` = `product_id` VIA (angka), `idtrx` dikirim sebagai `reference_id` |
-| GET | `/api/order_status` | `idtrx` (+ `dev=1/2/3` khusus staging) | pending dicek ulang ke VIA, final dijawab dari db |
-| GET/POST | `/api/inquiry` | `kode`, `tujuan` | inquiry e-wallet / EBBM, response VIA diteruskan apa adanya |
-| GET | `/api/balance` | | saldo deposit |
-| GET | `/api/categories` `/api/operators` `/api/products` `/api/history` | sesuai dokumen VIA | pass-through (`/api/products` default `limit=100`) |
+Kontrak sama dengan `rajabiller-module`:
 
-Response order:
-
-```json
-{ "idtrx": "TRX1", "tujuan": "0812...", "kode": "30971", "vendor_idtrx": "VIA...", "status": "pending|sukses|gagal", "sn": null, "msg": "sedang diproses", "price": 5000 }
+```
+GET|POST /api/billpayment?jenis=5&produk=<product_id>&idpel=<nomor>&idtrx=<id IRS>   # inquiry
+GET|POST /api/billpayment?jenis=6&produk=<product_id>&idpel=<nomor>&idtrx=<id IRS>   # bayar
+GET      /api/billpayment/status?idtrx=<id IRS>                                         # cek status (+ dev=1/2/3 khusus staging)
 ```
 
-### Format `tujuan`
+- `produk` = `product_id` VIA (angka), `idtrx` dikirim ke VIA sebagai `reference_id`.
+- Produk inquiry (e-wallet/EBBM): `jenis=5` lalu `jenis=6` dengan `idtrx` yang sama. Saat bayar modul inquiry ulang otomatis.
+- Produk langsung bayar (pulsa/data/game): cukup `jenis=6`.
+- Game: `idpel` = `gameuserid|gamezoneid|gameusername` (zone & username opsional), mis. `595547938|8396`.
 
-- Pulsa / data / e-wallet / EBBM: nomor pelanggan, mis. `081234567890`
-- Game: `gameuserid|gamezoneid|gameusername` (zone & username opsional), mis. `595547938|8396`.
-  Kalau tanpa separator, produk game dikenali dari kategori (`VIA_GAME_CATEGORIES`).
+Response:
 
-E-wallet / EBBM (kategori di `VIA_INQUIRY_CATEGORIES`) otomatis di-inquiry dulu sebelum transaksi.
+```json
+{ "success": true, "rc": "00", "kode": "364", "tujuan": "085213677200", "reffid": "VIA...", "harga": 20500,
+  "idtrx": "trx001", "sn": "SN...", "status": 1, "msg": "BAYAR DANA 20.000 SUKSES IDPEL:085213677200,SN:...,HARGA:20500",
+  "balance": 79500 }
+```
+
+`rc`: `00` sukses, `68` pending, selain itu kode error VIA (`99` kalau gak ada). `status`: 1 sukses, 0 pending/gagal.
+`reffid`: `inquiry_code` (jenis 5) atau `transaction_id` VIA (jenis 6).
+`balance`: saldo deposit VIA saat response dibuat (`/api/v2/wallets`), `null` kalau gagal diambil.
+
+Endpoint lain (pass-through VIA): `/api/balance`, `/api/categories`, `/api/operators`, `/api/products`, `/api/history`.
 
 ## Callback dari VIA (set URL-nya di profile dashboard VIA)
 
 - Transaksi: `POST /api/callback/transaction`. VIA gak kirim signature, jadi isinya cuma jadi pemicu;
-  status asli diambil dari `/transaction/status`, baru disimpan & di-forward ke `IRS_CALLBACK_URL`.
+  status asli diambil dari `/transaction/status`, baru disimpan & di-forward ke `IRS_CALLBACK_URL` (format billpayment).
 - Status produk: `POST /api/callback/product`, diverifikasi HMAC (`VIA_CALLBACK_SECRET`, `VIA_CLIENT_KEY`).

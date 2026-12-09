@@ -16,4 +16,14 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS inquiries (
+    idtrx TEXT PRIMARY KEY,
+    kode TEXT NOT NULL,
+    tujuan TEXT NOT NULL,
+    inquiry_code TEXT,
+    customer_name TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
+

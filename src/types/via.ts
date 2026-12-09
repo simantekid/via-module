@@ -1,21 +1,26 @@
 export type IrsStatus = 'pending' | 'sukses' | 'gagal';
 
+// Sama persis dengan PdamInquiryResponse di rajabiller-module.
+export interface BillpaymentResponse {
+  success: boolean;
+  rc: string;
+  kode: string;
+  tujuan: string;
+  reffid: string;
+  harga: number;
+  idtrx: string;
+  sn: string | null;
+  status: number;
+  msg: string;
+  // Saldo deposit VIA setelah request (/api/v2/wallets). null = gagal ambil.
+  balance: number | null;
+}
+
 export interface IrsOrderRequest {
   idtrx: string;
   tujuan: string;
   kode: string;
   amount?: number;
-}
-
-export interface IrsOrderResponse {
-  idtrx: string;
-  tujuan: string;
-  kode: string;
-  vendor_idtrx: string | null;
-  status: IrsStatus;
-  sn: string | null;
-  msg: string;
-  price: number | null;
 }
 
 export interface OrderRecord {

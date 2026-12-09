@@ -1,5 +1,5 @@
 import { db } from '../lib/db';
-import { IrsOrderResponse, IrsStatus, OrderRecord } from '../types/via';
+import { BillpaymentResponse, IrsStatus, OrderRecord } from '../types/via';
 
 const startPendingStmt = db.prepare(`
   INSERT INTO orders (idtrx, vendor_idtrx, kode, tujuan, status, sn, msg, price)
@@ -62,15 +62,58 @@ export function orderAgeSec(order: OrderRecord): number {
   return Number.isFinite(created) ? (Date.now() - created) / 1000 : Infinity;
 }
 
-export function toIrsResponse(order: OrderRecord): IrsOrderResponse {
+const saveInquiryStmt = db.prepare(`
+  INSERT INTO inquiries (idtrx, kode, tujuan, inquiry_code, customer_name)
+  VALUES (@idtrx, @kode, @tujuan, @inquiry_code, @customer_name)
+  ON CONFLICT(idtrx) DO UPDATE SET
+    kode = excluded.kode,
+    tujuan = excluded.tujuan,
+    inquiry_code = excluded.inquiry_code,
+    customer_name = excluded.customer_name,
+    created_at = datetime('now')
+`);
+const findInquiryStmt = db.prepare('SELECT 1 FROM inquiries WHERE idtrx = ? AND kode = ? AND tujuan = ?');
+
+export function saveInquiry(record: { idtrx: string; kode: string; tujuan: string; inquiryCode: string | null; customerName: string | null }) {
+  saveInquiryStmt.run({
+    idtrx: record.idtrx,
+    kode: record.kode,
+    tujuan: record.tujuan,
+    inquiry_code: record.inquiryCode,
+    customer_name: record.customerName,
+  });
+}
+
+export function hasInquiry(idtrx: string, kode: string, tujuan: string): boolean {
+  return Boolean(findInquiryStmt.get(idtrx, kode, tujuan));
+}
+
+// rc ala rajabiller: 00 sukses, 68 pending, gagal = kode error VIA (99 kalau gak ada).
+function billpaymentRc(order: OrderRecord): string {
+  if (order.status === 'sukses') return '00';
+  if (order.status === 'pending') return '68';
+  return order.msg?.match(/\b(\d{4})\b/)?.[1] ?? '99';
+}
+
+export function toBillpaymentResponse(order: OrderRecord, productName?: string, balance: number | null = null): BillpaymentResponse {
+  const name = productName || order.kode;
+  let msg = order.msg;
+  if (order.status === 'sukses') {
+    msg = `BAYAR ${name} SUKSES IDPEL:${order.tujuan},SN:${order.sn ?? '-'},HARGA:${order.price ?? 0}`;
+  } else if (order.status === 'pending') {
+    msg = 'SEDANG DIPROSES';
+  }
   return {
-    idtrx: order.idtrx,
-    tujuan: order.tujuan,
+    success: order.status === 'sukses',
+    rc: billpaymentRc(order),
     kode: order.kode,
-    vendor_idtrx: order.vendor_idtrx,
-    status: order.status,
+    tujuan: order.tujuan,
+    reffid: order.vendor_idtrx ?? order.idtrx,
+    harga: order.price ?? 0,
+    idtrx: order.idtrx,
     sn: order.sn,
-    msg: order.msg,
-    price: order.price,
+    status: order.status === 'sukses' ? 1 : 0,
+    msg,
+    balance,
   };
 }

@@ -61,11 +61,12 @@ async function resolveKind(productId: number, tujuan: string): Promise<ProductKi
   return classifyProduct(product);
 }
 
-export async function placeOrder(payload: IrsOrderRequest): Promise<OrderRecord> {
+// forceInquiry: idtrx ini sudah di-inquiry lewat jenis=5 -> pasti produk inquiry.
+export async function placeOrder(payload: IrsOrderRequest, opts: { forceInquiry?: boolean } = {}): Promise<OrderRecord> {
   startPendingOrder({ idtrx: payload.idtrx, kode: payload.kode, tujuan: payload.tujuan });
 
   const productId = Number(payload.kode);
-  const kind = await resolveKind(productId, payload.tujuan);
+  const kind: ProductKind = opts.forceInquiry ? 'inquiry' : await resolveKind(productId, payload.tujuan);
   console.log(`[order] baru idtrx=${payload.idtrx} kode=${payload.kode} tujuan=${payload.tujuan} jenis=${kind}`);
 
   const viaPayload: ViaTransactionRequest = { product_id: productId, reference_id: payload.idtrx };

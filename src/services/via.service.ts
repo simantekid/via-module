@@ -42,6 +42,17 @@ export function getBalance() {
   return call<ViaWallet>({ method: 'GET', url: '/api/v2/wallets' });
 }
 
+// Best effort: saldo cuma pelengkap response, jangan bikin transaksi gagal.
+export async function getBalanceAmount(): Promise<number | null> {
+  try {
+    const res = await getBalance();
+    return res.code === 200 && res.data ? Number(res.data.amount) : null;
+  } catch (err) {
+    console.error('[balance] gagal ambil saldo VIA:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 export function getCategories() {
   return call<ViaCategory[]>({ method: 'GET', url: '/api/v2/categories' });
 }
