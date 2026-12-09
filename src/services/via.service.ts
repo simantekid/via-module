@@ -25,13 +25,15 @@ export class ViaUnexpectedResponseError extends Error {
 }
 
 async function call<T>(cfg: AxiosRequestConfig & { url: string }): Promise<ViaResponse<T>> {
+  const method = cfg.method?.toUpperCase() ?? 'GET';
+  console.log(`[VIA ->] ${method} ${cfg.url}`, JSON.stringify(cfg.params ?? cfg.data ?? {}));
+
   const res = await viaClient.request<ViaResponse<T>>(cfg);
   const body = res.data;
+  console.log(`[VIA <-] ${method} ${cfg.url} HTTP ${res.status}`, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+
   if (!body || typeof body !== 'object' || typeof body.code !== 'number') {
     throw new ViaUnexpectedResponseError(res.status, body, cfg.url);
-  }
-  if (body.code !== 200) {
-    console.warn('[VIA]', cfg.method?.toUpperCase() ?? 'GET', cfg.url, `HTTP ${res.status}`, '->', JSON.stringify(body));
   }
   return body;
 }
