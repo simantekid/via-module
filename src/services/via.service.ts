@@ -24,13 +24,19 @@ export class ViaUnexpectedResponseError extends Error {
   }
 }
 
+// Katalog produk kegedean buat di-log; cuma di-log kalau error.
+const QUIET_PATHS = new Set(['/api/v2/products']);
+
 async function call<T>(cfg: AxiosRequestConfig & { url: string }): Promise<ViaResponse<T>> {
   const method = cfg.method?.toUpperCase() ?? 'GET';
-  console.log(`[VIA ->] ${method} ${cfg.url}`, JSON.stringify(cfg.params ?? cfg.data ?? {}));
+  const quiet = QUIET_PATHS.has(cfg.url);
+  if (!quiet) console.log(`[VIA ->] ${method} ${cfg.url}`, JSON.stringify(cfg.params ?? cfg.data ?? {}));
 
   const res = await viaClient.request<ViaResponse<T>>(cfg);
   const body = res.data;
-  console.log(`[VIA <-] ${method} ${cfg.url} HTTP ${res.status}`, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+  if (!quiet || body?.code !== 200) {
+    console.log(`[VIA <-] ${method} ${cfg.url} HTTP ${res.status}`, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
+  }
 
   if (!body || typeof body !== 'object' || typeof body.code !== 'number') {
     throw new ViaUnexpectedResponseError(res.status, body, cfg.url);
