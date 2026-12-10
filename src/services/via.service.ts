@@ -1,5 +1,6 @@
 import { AxiosRequestConfig } from 'axios';
 import { viaClient } from '../lib/httpClient';
+import { currentIdtrx, track } from '../lib/monitor';
 import {
   ViaCategory,
   ViaHistoryParams,
@@ -32,8 +33,37 @@ async function call<T>(cfg: AxiosRequestConfig & { url: string }): Promise<ViaRe
   const quiet = QUIET_PATHS.has(cfg.url);
   if (!quiet) console.log(`[VIA ->] ${method} ${cfg.url}`, JSON.stringify(cfg.params ?? cfg.data ?? {}));
 
-  const res = await viaClient.request<ViaResponse<T>>(cfg);
+  const started = Date.now();
+  const tracked = cfg.url.startsWith('/api/v2/transaction/');
+  const sent = (cfg.params ?? cfg.data ?? {}) as Record<string, unknown>;
+  const idtrx = currentIdtrx() ?? (sent.reference_id ? String(sent.reference_id) : null);
+
+  let res;
+  try {
+    res = await viaClient.request<ViaResponse<T>>(cfg);
+  } catch (err) {
+    if (tracked) {
+      track({
+        idtrx, type: 'vendor', summary: `${method} ${cfg.url} -> ERROR ${err instanceof Error ? err.message : err}`,
+        duration_ms: Date.now() - started, payload: { request: sent },
+      });
+    }
+    throw err;
+  }
   const body = res.data;
+  if (tracked) {
+    const data = body && typeof body === 'object' ? (body.data as Record<string, unknown> | null | undefined) : undefined;
+    const trxStatus = String(data?.status ?? '').toUpperCase();
+    track({
+      idtrx,
+      type: 'vendor',
+      summary: `${method} ${cfg.url} -> code=${typeof body === 'object' ? body?.code : '-'} ${trxStatus || (typeof body === 'object' ? body?.message ?? '' : 'non-JSON')}`.trim(),
+      trx_status: trxStatus === 'SUCCESS' ? 'sukses' : trxStatus === 'FAILED' ? 'gagal' : trxStatus === 'PENDING' ? 'pending' : undefined,
+      http_status: res.status,
+      duration_ms: Date.now() - started,
+      payload: { request: sent, response: body },
+    });
+  }
   if (!quiet || body?.code !== 200) {
     console.log(`[VIA <-] ${method} ${cfg.url} HTTP ${res.status}`, typeof body === 'string' ? body : JSON.stringify(body, null, 2));
   }

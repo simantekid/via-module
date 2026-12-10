@@ -6,6 +6,7 @@ import { refreshOrder } from '../services/orderFlow.service';
 import * as viaService from '../services/via.service';
 import { findProduct, invalidateCatalog } from '../services/productCatalog.service';
 import { verifyProductCallbackSignature } from '../lib/signature';
+import { track } from '../lib/monitor';
 import { BillpaymentResponse, OrderRecord, ViaProductStatusCallback, ViaTransactionCallback } from '../types/via';
 
 const ACK = { code: 200, message: 'success' };
@@ -13,11 +14,23 @@ const ACK = { code: 200, message: 'success' };
 async function forwardToIrs(payload: BillpaymentResponse) {
   if (!config.irsCallbackUrl) return;
   console.log('[forward to IRS] kirim ke', config.irsCallbackUrl, JSON.stringify(payload));
+  const started = Date.now();
+  const trxStatus = payload.status === 1 ? 'sukses' : payload.rc === '68' ? 'pending' : 'gagal';
   try {
     const { status, data } = await axios.post(config.irsCallbackUrl, payload, { timeout: 10000 });
     console.log('[forward to IRS]', payload.idtrx, '-> HTTP', status, 'response body:', JSON.stringify(data));
+    track({
+      idtrx: payload.idtrx, type: 'irs_forward', summary: `forward ke IRS rc=${payload.rc} -> HTTP ${status}`,
+      trx_status: trxStatus, http_status: status, duration_ms: Date.now() - started, payload: { request: payload, response: data },
+    });
   } catch (err) {
     console.error('[forward to IRS] gagal', payload.idtrx, err instanceof Error ? err.message : err);
+    const httpStatus = axios.isAxiosError(err) ? err.response?.status : undefined;
+    track({
+      idtrx: payload.idtrx, type: 'irs_forward',
+      summary: `forward ke IRS GAGAL: ${httpStatus ? `HTTP ${httpStatus}` : err instanceof Error ? err.message : err}`,
+      trx_status: trxStatus, http_status: httpStatus, duration_ms: Date.now() - started, payload: { request: payload },
+    });
   }
 }
 

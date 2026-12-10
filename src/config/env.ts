@@ -39,4 +39,9 @@ export const config = {
   },
   gameTujuanSeparator: process.env.GAME_TUJUAN_SEPARATOR || '|',
   irsCallbackUrl: process.env.IRS_CALLBACK_URL ?? '',
+  // Dashboard monitoring pusat. Kosong = monitoring mati.
+  monitor: {
+    url: process.env.MONITOR_URL ?? '',
+    key: process.env.MONITOR_KEY ?? '',
+  },
 };

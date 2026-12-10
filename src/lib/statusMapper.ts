@@ -9,6 +9,7 @@ export const VIA_ERROR_MESSAGES: Record<number, string> = {
   1005: 'Invalid amount',
   2000: 'Missing api key',
   2001: 'Missing mandatory params',
+  2003: 'Invalid api key', // gak ada di dokumen v2.8, tapi dibalas VIA (HTTP 401)
   2007: 'Invalid inquiry',
   2013: 'Inquiry is expired, please inquiry again',
   3000: 'Transaction not found',
@@ -21,7 +22,7 @@ export const VIA_ERROR_MESSAGES: Record<number, string> = {
 };
 
 // Pasti ditolak VIA. Kode lain (3003, 5000, 5004, dll) dicek dulu ke /transaction/status.
-const DEFINITE_REJECT_CODES = new Set([1000, 1001, 1002, 1003, 1004, 1005, 2000, 2001, 2007, 2013, 5001, 5002, 5003]);
+const DEFINITE_REJECT_CODES = new Set([1000, 1001, 1002, 1003, 1004, 1005, 2000, 2001, 2003, 2007, 2013, 5001, 5002, 5003]);
 
 export const VIA_CODE_SUCCESS = 200;
 export const VIA_CODE_NOT_FOUND = 3000;
