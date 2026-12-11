@@ -72,7 +72,7 @@ const saveInquiryStmt = db.prepare(`
     customer_name = excluded.customer_name,
     created_at = datetime('now')
 `);
-const findInquiryStmt = db.prepare('SELECT 1 FROM inquiries WHERE idtrx = ? AND kode = ? AND tujuan = ?');
+const findInquiryStmt = db.prepare('SELECT customer_name FROM inquiries WHERE idtrx = ? AND kode = ? AND tujuan = ?');
 
 export function saveInquiry(record: { idtrx: string; kode: string; tujuan: string; inquiryCode: string | null; customerName: string | null }) {
   saveInquiryStmt.run({
@@ -88,6 +88,17 @@ export function hasInquiry(idtrx: string, kode: string, tujuan: string): boolean
   return Boolean(findInquiryStmt.get(idtrx, kode, tujuan));
 }
 
+function inquiryCustomerName(order: OrderRecord): string | null {
+  const row = findInquiryStmt.get(order.idtrx, order.kode, order.tujuan) as { customer_name: string | null } | undefined;
+  return row?.customer_name || null;
+}
+
+export function customerNameOf(additionalData: unknown): string {
+  const extra = (additionalData ?? {}) as Record<string, unknown>;
+  const nama = extra.customer_name ?? extra.name;
+  return nama == null ? '' : String(nama).trim();
+}
+
 // rc ala rajabiller: 00 sukses, 68 pending, gagal = kode error VIA (99 kalau gak ada).
 function billpaymentRc(order: OrderRecord): string {
   if (order.status === 'sukses') return '00';
@@ -97,9 +108,11 @@ function billpaymentRc(order: OrderRecord): string {
 
 export function toBillpaymentResponse(order: OrderRecord, productName?: string, balance: number | null = null): BillpaymentResponse {
   const name = productName || order.kode;
+  const nama = inquiryCustomerName(order);
+  const namaPart = nama ? `,NAMA:${nama}` : '';
   let msg = order.msg;
   if (order.status === 'sukses') {
-    msg = `BAYAR ${name} SUKSES IDPEL:${order.tujuan},SN:${order.sn ?? '-'},HARGA:${order.price ?? 0}`;
+    msg = `BAYAR ${name} SUKSES IDPEL:${order.tujuan}${namaPart},SN:${order.sn ?? '-'},HARGA:${order.price ?? 0}`;
   } else if (order.status === 'pending') {
     msg = 'SEDANG DIPROSES';
   }
@@ -114,6 +127,7 @@ export function toBillpaymentResponse(order: OrderRecord, productName?: string, 
     sn: order.sn,
     status: order.status === 'sukses' ? 1 : 0,
     msg,
+    nama,
     balance,
   };
 }

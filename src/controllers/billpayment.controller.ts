@@ -2,7 +2,7 @@ import { RequestHandler } from 'express';
 import { config } from '../config/env';
 import * as viaService from '../services/via.service';
 import { findProduct } from '../services/productCatalog.service';
-import { findOrderByIdtrx, hasInquiry, saveInquiry, toBillpaymentResponse } from '../services/orderStore.service';
+import { customerNameOf, findOrderByIdtrx, hasInquiry, saveInquiry, toBillpaymentResponse } from '../services/orderStore.service';
 import { placeOrder, refreshOrder } from '../services/orderFlow.service';
 import { viaErrorText, VIA_CODE_SUCCESS } from '../lib/statusMapper';
 import { BillpaymentResponse, OrderRecord } from '../types/via';
@@ -38,12 +38,11 @@ async function inquiry(produk: string, idpel: string, idtrx: string): Promise<Bi
   if (res.code !== VIA_CODE_SUCCESS || !res.data) {
     return {
       success: false, rc: String(res.code), kode: produk, tujuan: idpel, reffid: '', harga,
-      idtrx, sn: null, status: 0, msg: viaErrorText(res.code, res.message), balance,
+      idtrx, sn: null, status: 0, msg: viaErrorText(res.code, res.message), nama: null, balance,
     };
   }
 
-  const extra = (res.data.additional_data ?? {}) as Record<string, unknown>;
-  const nama = str(extra.customer_name ?? extra.name);
+  const nama = customerNameOf(res.data.additional_data);
   const inquiryCode = res.data.inquiry_code ?? null;
   if (idtrx) saveInquiry({ idtrx, kode: produk, tujuan: idpel, inquiryCode, customerName: nama || null });
 
@@ -51,6 +50,7 @@ async function inquiry(produk: string, idpel: string, idtrx: string): Promise<Bi
     success: true, rc: '00', kode: produk, tujuan: idpel, reffid: inquiryCode ?? '', harga,
     idtrx, sn: null, status: 1,
     msg: `CEK ${res.data.product_name || product?.product_name || produk} SUKSES IDPEL:${idpel},NAMA:${nama},HARGA:${harga}`,
+    nama: nama || null,
     balance,
   };
 }

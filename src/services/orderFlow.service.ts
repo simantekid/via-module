@@ -2,7 +2,7 @@ import axios from 'axios';
 import { config } from '../config/env';
 import * as viaService from './via.service';
 import { findProduct, classifyProduct, ProductKind } from './productCatalog.service';
-import { findOrderByIdtrx, orderAgeSec, startPendingOrder, updateOrder } from './orderStore.service';
+import { customerNameOf, findOrderByIdtrx, orderAgeSec, saveInquiry, startPendingOrder, updateOrder } from './orderStore.service';
 import {
   isDefiniteReject,
   mapViaTransaction,
@@ -88,6 +88,11 @@ export async function placeOrder(payload: IrsOrderRequest, opts: { forceInquiry?
         return markFailed(payload.idtrx, `inquiry ${viaErrorText(inq.code, inq.message)}`);
       }
       console.log(`[order] inquiry ok idtrx=${payload.idtrx}`, JSON.stringify(inq.data));
+      saveInquiry({
+        idtrx: payload.idtrx, kode: payload.kode, tujuan: payload.tujuan,
+        inquiryCode: inq.data?.inquiry_code ?? null,
+        customerName: customerNameOf(inq.data?.additional_data) || null,
+      });
     } catch (err) {
       console.error(`[order] inquiry error idtrx=${payload.idtrx}:`, errMsg(err));
       return markFailed(payload.idtrx, `gagal: inquiry ke VIA error (${errMsg(err)})`);

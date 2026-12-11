@@ -12,6 +12,8 @@ export interface BillpaymentResponse {
   sn: string | null;
   status: number;
   msg: string;
+  // Nama pelanggan hasil inquiry (produk inquiry). null = gak ada.
+  nama: string | null;
   // Saldo deposit VIA setelah request (/api/v2/wallets). null = gagal ambil.
   balance: number | null;
 }
